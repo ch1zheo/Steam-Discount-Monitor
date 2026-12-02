@@ -1,6 +1,6 @@
-import re
 import asyncio
-from typing import List, Dict, Optional
+import re
+from typing import Dict, List, Optional
 
 import aiohttp
 from bs4 import BeautifulSoup
@@ -15,9 +15,10 @@ HEADERS = {
     "Referer": "https://store.steampowered.com/search/?specials=1",
 }
 
+
 async def fetch_discounted_games(session: aiohttp.ClientSession, cc: str, lang: str = "russian",
-                                  page_size: int = 100, max_pages: int = 5,
-                                  request_delay: float = 1.0) -> List[Dict]:
+                                 page_size: int = 100, max_pages: int = 5,
+                                 request_delay: float = 1.0) -> List[Dict]:
     games = []
     seen_appids = set()
 
@@ -42,12 +43,16 @@ async def fetch_discounted_games(session: aiohttp.ClientSession, cc: str, lang: 
                 resp.raise_for_status()
                 data = await resp.json(content_type=None)
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as e:
-            print(f"[steam_api] Ошибка запроса region={cc}, start={start}: {e}")
+            print(f"[steam_api] Region request error={cc}, start={start}: {e}")
             break
 
-        html = data.get("results_html", "")
+        if not isinstance(data, dict):
+            print(f"[steam_api] Region {cc}: unexpected response")
+            break
+
+        html = data.get("results_html") or ""
         if not html or "search_result_row" not in html:
-            print(f"[steam_api] Регион {cc}: пустой ответ или нет результатов")
+            print(f"[steam_api] Region {cc}: empty response or no results")
             break
 
         parsed = _parse_results_html(html, cc)
@@ -55,8 +60,7 @@ async def fetch_discounted_games(session: aiohttp.ClientSession, cc: str, lang: 
         if not new_items:
             break
 
-        for g in new_items:
-            seen_appids.add(g["appid"])
+        seen_appids.update(g["appid"] for g in new_items)
         games.extend(new_items)
 
         if len(parsed) < page_size:
@@ -66,19 +70,18 @@ async def fetch_discounted_games(session: aiohttp.ClientSession, cc: str, lang: 
 
     return games
 
+
 def _parse_results_html(html: str, cc: str) -> List[Dict]:
     soup = BeautifulSoup(html, "html.parser")
-    rows = soup.select("a.search_result_row")
     results = []
 
-    for row in rows:
+    for row in soup.select("a.search_result_row"):
         appid_raw = row.get("data-ds-appid")
         if not appid_raw:
             continue
 
-        appid_str = appid_raw.split(",")[0].strip()
         try:
-            appid = int(appid_str)
+            appid = int(str(appid_raw).split(",")[0].strip())
         except ValueError:
             continue
 
@@ -88,24 +91,24 @@ def _parse_results_html(html: str, cc: str) -> List[Dict]:
         name = title_el.get_text(strip=True)
 
         discount_el = row.select_one(".discount_pct")
-        if not discount_el:
+        if discount_el is None:
             discount_el = row.select_one(".search_discount span")
         discount_percent = 0
-        if discount_el:
-            match = re.search(r"-?(\d+)%", discount_el.get_text(strip=True))
+        if discount_el is not None:
+            match = re.search(r"(\d+)%", discount_el.get_text(strip=True))
             if match:
                 discount_percent = int(match.group(1))
 
         price_el = row.select_one(".discount_final_price")
         orig_price_el = row.select_one(".discount_original_price")
 
-        final_price = _price_to_float(price_el) if price_el else None
-        original_price = _price_to_float(orig_price_el) if orig_price_el else None
+        final_price = _price_to_float(price_el) if price_el is not None else None
+        original_price = _price_to_float(orig_price_el) if orig_price_el is not None else None
 
         if final_price is None:
-            price_el2 = row.select_one(".search_price")
-            if price_el2:
-                final_price = _price_to_float(price_el2)
+            price_el = row.select_one(".search_price")
+            if price_el is not None:
+                final_price = _price_to_float(price_el)
 
         if final_price is None or discount_percent == 0:
             continue
@@ -121,15 +124,23 @@ def _parse_results_html(html: str, cc: str) -> List[Dict]:
 
     return results
 
+
 def _price_to_float(price_el) -> Optional[float]:
     if price_el is None:
         return None
     text = price_el.get_text(strip=True)
-    cleaned = re.sub(r"[^\d,.\s]", "", text)
-    cleaned = cleaned.replace(" ", "").replace(",", ".")
-    parts = cleaned.split(".")
-    if len(parts) > 2:
-        cleaned = parts[0] + "." + "".join(parts[1:])
+    cleaned = re.sub(r"[^\d,.]", "", text).strip(".,")
+    if not cleaned:
+        return None
+
+    if "," in cleaned and "." in cleaned:
+        if cleaned.rfind(",") > cleaned.rfind("."):
+            cleaned = cleaned.replace(".", "").replace(",", ".")
+        else:
+            cleaned = cleaned.replace(",", "")
+    elif "," in cleaned:
+        cleaned = cleaned.replace(",", ".")
+
     try:
         return float(cleaned)
     except ValueError:

@@ -1,6 +1,7 @@
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 
+
 async def send_message(bot: Bot, chat_id: str, text: str) -> bool:
     try:
         await bot.send_message(
@@ -10,5 +11,5 @@ async def send_message(bot: Bot, chat_id: str, text: str) -> bool:
         )
         return True
     except TelegramAPIError as e:
-        print(f"[telegram] Ошибка отправки сообщения: {e}")
+        print(f"[telegram] Error sending message: {e}")
         return False

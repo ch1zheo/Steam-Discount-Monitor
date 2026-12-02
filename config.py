@@ -1,4 +1,5 @@
 import os
+
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -20,5 +21,3 @@ MAX_PAGES_PER_REGION = 5
 PAGE_SIZE = 100
 
 CHECK_INTERVAL_SECONDS = 7200
-
-STATE_FILE = "state.json"

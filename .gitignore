@@ -1,12 +1,10 @@
-# Secrets and local config
 .env
 *.env
 !.env.example
 
-# Runtime state
 state.json
+state.json.tmp
 
-# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -15,7 +13,6 @@ venv/
 env/
 .python-version
 
-# OS and editors
 .DS_Store
 Thumbs.db
 .vscode/

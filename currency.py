@@ -1,14 +1,15 @@
-import time
 import asyncio
-from typing import Optional, Dict
+import time
+from typing import Dict, Optional
 
 import aiohttp
 
-_CACHE = {"rates": None, "ts": 0.0}
+_CACHE = {"rates": {}, "ts": 0.0}
 _cache_lock = asyncio.Lock()
 CACHE_TTL = 6 * 60 * 60
 
 RATES_URL = "https://open.er-api.com/v6/latest/USD"
+
 
 async def get_rates_to_usd(session: aiohttp.ClientSession) -> Dict[str, float]:
     now = time.time()
@@ -24,18 +25,22 @@ async def get_rates_to_usd(session: aiohttp.ClientSession) -> Dict[str, float]:
             resp.raise_for_status()
             data = await resp.json(content_type=None)
 
-        rates = data.get("rates", {})
-        _CACHE["rates"] = rates
-        _CACHE["ts"] = now
-        return rates
+        rates = data.get("rates") if isinstance(data, dict) else None
+        if isinstance(rates, dict) and rates:
+            _CACHE["rates"] = rates
+            _CACHE["ts"] = now
+            return rates
+        return {}
 
-async def to_usd(session: aiohttp.ClientSession, amount: Optional[float], currency: str) -> Optional[float]:
+
+async def to_usd(session: aiohttp.ClientSession, amount: Optional[float],
+                 currency: str) -> Optional[float]:
     if amount is None:
         return None
     try:
         rates = await get_rates_to_usd(session)
-    except aiohttp.ClientError as e:
-        print(f"[currency] Не удалось получить курсы валют: {e}")
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as e:
+        print(f"[currency] Failed to retrieve exchange rates: {e}")
         return None
     rate = rates.get(currency)
     if not rate:
