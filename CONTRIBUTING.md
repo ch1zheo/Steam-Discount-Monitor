@@ -22,10 +22,11 @@ Open an issue and describe the problem you want to solve, not only the solution.
    ```
 2. Keep the change focused: one fix or one feature per pull request.
 3. Match the existing style: small modules, type hints where the code already uses them, no new dependencies without a good reason.
-4. User-facing text (console logs and Telegram messages) is in Russian — keep it that way so the bot stays consistent.
-5. Test manually before opening a pull request:
+4. Telegram messages are in Russian — keep them that way. Console logs are in English.
+5. Run the automated checks and test manually before opening a pull request:
    ```bash
-   cp .env.example .env   # fill in a test bot token and your chat ID
+   python -m unittest discover -s tests -t . -v
+   cp .env.example .env
    python main.py
    ```
 6. Add an entry to `CHANGELOG.md` under `[Unreleased]`.

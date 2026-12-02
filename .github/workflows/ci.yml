@@ -26,3 +26,6 @@ jobs:
         run: |
           python -m compileall -q .
           python -c "import config, currency, steam_api, storage, telegram_notifier, main"
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -t . -v

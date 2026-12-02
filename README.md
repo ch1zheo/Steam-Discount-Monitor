@@ -1,7 +1,7 @@
 # Steam Discount Monitor
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Version](https://img.shields.io/badge/version-2.2.1-informational.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.3.0-informational.svg)](CHANGELOG.md)
 [![Telegram: aiogram 3](https://img.shields.io/badge/Telegram-aiogram%203-2CA5E0.svg)](https://docs.aiogram.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -20,9 +20,9 @@ A bot that tracks Steam discounts in several regions at once (RU / UA / KZ), fin
 
 4. **Arbitrage detection.** For games that have a price in more than one region, prices are converted to USD (via open.er-api.com rates) and compared. If the difference between the cheapest and the most expensive region exceeds `MIN_ARBITRAGE_PERCENT` %, a separate "💰 Arbitrage" block is added to the notification.
 
-5. **Sending to Telegram.** Ready messages are sent to the chat one by one with a 1-second pause between them (Telegram allows roughly one message per second per chat).
+5. **Sending to Telegram.** Ready messages are sent to the chat one by one with a 1-second pause between them (Telegram allows roughly one message per second per chat). If Telegram rejects a message, that game is not marked as notified and is retried on the next pass.
 
-6. **Saving state.** After every pass `state.json` is rewritten, so the bot remembers what it has already sent and does not send duplicates on the next run.
+6. **Saving state.** After every pass `state.json` is rewritten atomically (temporary file + replace), so the bot remembers what it has already sent and does not send duplicates on the next run.
 
 7. The loop repeats forever until the process is stopped.
 
@@ -37,6 +37,7 @@ Steam Discount Monitor/
 ├── storage.py                 # Reading/writing state.json (notification history)
 ├── config.py                  # Settings: regions, thresholds, intervals, .env
 ├── requirements.txt           # Python dependencies
+├── tests/                     # Unit tests
 ├── .env.example               # Environment template (copy to .env)
 ├── README.md                  # This file (English and Russian)
 ├── CHANGELOG.md               # Version history
@@ -46,7 +47,7 @@ Steam Discount Monitor/
 ├── .gitattributes             # Line ending normalization
 ├── .gitignore                 # Files that must not be committed
 ├── .github/workflows/
-│   └── ci.yml                 # Syntax and import check on every push
+│   └── ci.yml                 # Syntax, import and unit tests on every push
 └── state.json                 # Created automatically after the first run
 ```
 
@@ -197,9 +198,9 @@ Author — Ch1zheo
 
 4. **Поиск арбитража.** Для игр, у которых есть цена в нескольких регионах, цены переводятся в USD (через курсы open.er-api.com) и сравниваются. Если разница между самым дешёвым и самым дорогим регионом превышает `MIN_ARBITRAGE_PERCENT` % — добавляется отдельный блок «💰 Арбитраж» в уведомление.
 
-5. **Отправка в Telegram.** Готовые сообщения отправляются в чат по одному, с паузой в 1 секунду между сообщениями (ограничение Telegram — не более ~1 сообщения в секунду в один и тот же чат).
+5. **Отправка в Telegram.** Готовые сообщения отправляются в чат по одному, с паузой в 1 секунду между сообщениями (ограничение Telegram — не более ~1 сообщения в секунду в один и тот же чат). Если Telegram не принял сообщение, игра не помечается как отправленная и уведомление повторяется в следующем проходе.
 
-6. **Сохранение состояния.** После каждого прохода `state.json` перезаписывается — так бот «запоминает», что уже отправлял, и не дублирует уведомления при следующем запуске.
+6. **Сохранение состояния.** После каждого прохода `state.json` перезаписывается атомарно (временный файл + замена) — так бот «запоминает», что уже отправлял, и не дублирует уведомления при следующем запуске.
 
 7. Цикл повторяется бесконечно, пока процесс не остановлен.
 
@@ -214,6 +215,7 @@ Steam Discount Monitor/
 ├── storage.py                 # Чтение/запись state.json (история уведомлений)
 ├── config.py                  # Конфигурация: регионы, пороги, интервалы, .env
 ├── requirements.txt           # Список зависимостей Python
+├── tests/                     # Юнит-тесты
 ├── .env.example               # Образец переменных окружения (копируется в .env)
 ├── README.md                  # Этот файл (английский и русский)
 ├── CHANGELOG.md               # История версий
@@ -223,7 +225,7 @@ Steam Discount Monitor/
 ├── .gitattributes             # Нормализация переводов строк
 ├── .gitignore                 # Файлы, которые не попадают в репозиторий
 ├── .github/workflows/
-│   └── ci.yml                 # Проверка синтаксиса и импортов на каждый push
+│   └── ci.yml                 # Проверка синтаксиса, импортов и юнит-тестов на каждый push
 └── state.json                 # Создаётся автоматически после первого прогона
 ```
 
